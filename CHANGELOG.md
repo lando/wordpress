@@ -1,8 +1,5 @@
 ## {{ UNRELEASED_VERSION }} - [{{ UNRELEASED_DATE }}]({{ UNRELEASED_LINK }})
 
-* Updated the minimum dependency version to [@lando/mariadb@1.8.0](https://github.com/lando/mariadb/releases/tag/v1.8.0)
-* Updated the minimum dependency version to [@lando/nginx@1.6.0](https://github.com/lando/nginx/releases/tag/v1.6.0)
-* Updated the minimum dependency version to [@lando/postgres@1.6.0](https://github.com/lando/postgres/releases/tag/v1.6.0)
 * Fixed MySQL 8.2+ startup failure by replacing removed `expire_logs_days` with `binlog_expire_logs_seconds` [#107](https://github.com/lando/wordpress/issues/107)
 * Fixed `mysql:8` startup failure by using the MySQL 8 config instead of the 5.7 config
 

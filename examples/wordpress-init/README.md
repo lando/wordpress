@@ -53,9 +53,9 @@ lando php -m | grep xdebug || echo $? | grep 1
 cd wordpress
 lando mysql -uwordpress -pwordpress wordpress -e quit
 
-# Should have the 2.x wp-cli
+# Should have the 3.x wp-cli
 cd wordpress
-lando wp cli version | grep "WP-CLI 2."
+lando wp cli version | grep "WP-CLI 3\."
 
 # Should create a wp-config file
 cd wordpress/wordpress

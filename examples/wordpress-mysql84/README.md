@@ -62,9 +62,9 @@ lando mysql -u root -e "show variables;" | grep innodb_lock_wait_timeout | grep 
 cd mysql84
 lando mysql -u root -e "show variables;" | grep binlog_expire_logs_seconds | grep 864000
 
-# Should have the 2.x wp-cli
+# Should have the 3.x wp-cli
 cd mysql84
-lando wp cli version | grep "WP-CLI 2."
+lando wp cli version | grep "WP-CLI 3\."
 
 # Should create a wp-config file
 cd mysql84/wordpress

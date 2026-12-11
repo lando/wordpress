@@ -58,9 +58,9 @@ cd mariadb
 lando exec database -- cat /opt/bitnami/mariadb/conf/my_custom.cnf | grep "innodb_lock_wait_timeout = 121"
 lando mariadb -u root -e "show variables;" | grep innodb_lock_wait_timeout | grep 121
 
-# Should have the 2.x wp-cli
+# Should have the 3.x wp-cli
 cd mariadb
-lando wp cli version | grep "WP-CLI 2."
+lando wp cli version | grep "WP-CLI 3\."
 
 # Should create a wp-config file
 cd mariadb/wordpress

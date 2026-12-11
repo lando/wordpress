@@ -34,8 +34,8 @@ lando exec appserver -- curl -IL localhost | grep Server | grep 2.4
 # Should be able to connect to the database with the default creds
 lando mysql -uwordpress -pwordpress wordpress -e quit
 
-# Should have the 2.x wp-cli
-lando wp cli version | grep "WP-CLI 2."
+# Should have the 3.x wp-cli
+lando wp cli version | grep "WP-CLI 3\."
 ```
 
 ## Destroy tests

@@ -58,9 +58,9 @@ cd mysql8
 lando exec database -- cat /opt/bitnami/mysql/conf/my_custom.cnf | grep "LANDOWORDPRESSMYSQL8CNF"
 lando mysql -u root -e "show variables;" | grep innodb_lock_wait_timeout | grep 127
 
-# Should have the 2.x wp-cli
+# Should have the 3.x wp-cli
 cd mysql8
-lando wp cli version | grep "WP-CLI 2."
+lando wp cli version | grep "WP-CLI 3\."
 
 # Should create a wp-config file
 cd mysql8/wordpress

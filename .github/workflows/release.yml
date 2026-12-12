@@ -104,7 +104,7 @@ jobs:
           version=${TAG_NAME#v}
           package="@$GITHUB_REPOSITORY@$version"
           # Stable releases can fire 'released' before 'published' finishes.
-          for i in {1..30}; do
+          for i in {1..90}; do
             if tags=$(npm view "$package" dist-tags --json --fetch-retries=0 --fetch-timeout=10000); then
               # npm 12 returns an array even for a single version.
               latest=$(jq -r 'select(length == 1) | .[0].latest' <<< "$tags")
@@ -117,8 +117,8 @@ jobs:
                 exit 0
               fi
             fi
-            echo "Waiting for $package to be latest or edge on npm ($i/30)"
+            echo "Waiting for $package to be latest or edge on npm ($i/90)"
             sleep 10
           done
-          echo "::error::Could not confirm $package as latest or edge after 30 attempts; refusing to change latest"
+          echo "::error::Could not confirm $package as latest or edge after 90 attempts; refusing to change latest"
           exit 1

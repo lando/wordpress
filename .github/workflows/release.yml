@@ -2,75 +2,39 @@ name: Publish to NPM
 
 on:
   release:
-    types:
-      - published
-      - released
+    types: [published, released]
+
+permissions:
+  contents: read
+
+env:
+  TAG_NAME: ${{ github.event.release.tag_name }}
+  # npm dist-tag needs OIDC support too (12.2.0+).
+  NPM_VERSION: '12.2.3'
+
 jobs:
-  # When a prerelease is promoted to a full release, update the npm latest tag
-  promote:
-    if: github.event.action == 'released'
+  prepare:
+    if: github.event.action == 'published'
     runs-on: ubuntu-24.04
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v7
-      - name: Install node 20
-        uses: actions/setup-node@v6
-        with:
-          node-version: '20'
-          registry-url: https://registry.npmjs.org
-      - name: Promote edge to latest
-        run: |
-          VERSION=$(echo "$TAG_NAME" | sed 's/^v//')
-          PACKAGE=$(node -p "require('./package.json').name")
-
-          # Wait for version to be available on npm (handles race with deploy job)
-          for i in $(seq 1 30); do
-            if npm view "$PACKAGE@$VERSION" version &>/dev/null; then
-              npm dist-tag add "$PACKAGE@$VERSION" latest
-              echo "::notice title=Promoted $VERSION to latest::The latest tag now points to $VERSION"
-              exit 0
-            fi
-            echo "Waiting for $PACKAGE@$VERSION on npm... (attempt $i/30)"
-            sleep 10
-          done
-
-          echo "::error title=Promotion failed::$PACKAGE@$VERSION not found on npm after 5 minutes"
-          exit 1
+      - name: Verify release target and tag
         env:
-          TAG_NAME: ${{ github.event.release.tag_name }}
-          NODE_AUTH_TOKEN: ${{secrets.NPM_DEPLOY_TOKEN}}
-
-  deploy:
-    if: github.event.action == 'published'
-    runs-on: ${{ matrix.os }}
-    env:
-      TERM: xterm
-    strategy:
-      matrix:
-        os:
-          - ubuntu-24.04
-        node-version:
-          - '20'
-    steps:
-      # Install deps and cache
-      - name: Checkout code
-        uses: actions/checkout@v7
-      - name: Install node ${{ matrix.node-version }}
-        uses: actions/setup-node@v6
+          TARGET: ${{ github.event.release.target_commitish }}
+        shell: bash
+        run: |
+          [[ "$TARGET" == main ]]
+          [[ "$TAG_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]
+      - uses: actions/checkout@v7
         with:
-          node-version: ${{ matrix.node-version }}
-          registry-url: https://registry.npmjs.org
-          cache: npm
-      - name: Install dependencies
-        run: npm clean-install --prefer-offline --frozen-lockfile
-
-      # Let's do tests rq just to make sure we dont push something that is fundamentally broken
-      - name: Lint code
-        run: npm run lint
-      - name: Run unit tests
-        run: npm run test:unit
-
-      # Prepare release.
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: npm ci --prefer-offline
+      - run: npm run lint
+      - run: npm run test:unit
       - name: Prepare release
         uses: lando/prepare-release-action@v3
         with:
@@ -78,27 +42,83 @@ jobs:
           sync-email: rtfm47@lando.dev
           sync-token: ${{ secrets.RTFM47_COAXIUM_INJECTOR }}
           sync-username: rtfm-47
-
-      # Deploy
-      - name: Publish to npm
+      - name: Pack the verified release
+        shell: bash
         run: |
-          VERSION=$(node -p "require('./package.json').version")
-          PACKAGE=$(node -p "require('./package.json').name")
+          [[ "v$(jq -r .version package.json)" == "$TAG_NAME" ]]
+          [[ "$(jq -r .name package.json)" == "@$GITHUB_REPOSITORY" ]]
+          [[ "$(jq -r .repository package.json)" == "$GITHUB_REPOSITORY" ]]
+          file=$(npm pack --silent --pack-destination "$RUNNER_TEMP")
+          mv "$RUNNER_TEMP/$file" "$RUNNER_TEMP/release.tgz"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: npm-package
+          path: ${{ runner.temp }}/release.tgz
+          if-no-files-found: error
 
-          if [ "${{ github.event.release.prerelease }}" ==  "false" ]; then
-            npm publish --access public --dry-run
-            npm publish --access public
-            npm dist-tag add "$PACKAGE@$VERSION" edge
-
-            echo "::notice title=Published $VERSION to $PACKAGE::This is a stable release published to the default 'latest' npm tag"
-            echo "::notice title=Updated latest tag to $VERSION::The stable tag now points to $VERSION"
-            echo "::notice title=Updated edge tag to $VERSION::The edge tag now points to $VERSION"
-          else
-            npm publish --access public --tag edge --dry-run
-            npm publish --access public --tag edge
-
-            echo "::notice title=Published $VERSION to $PACKAGE::This is a prerelease published to the 'edge' npm tag"
-            echo "::notice title=Updated edge tag to $VERSION::The edge tag now points to $VERSION"
-          fi
+  deploy:
+    needs: prepare
+    runs-on: ubuntu-24.04
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: npm install -g "npm@$NPM_VERSION" --ignore-scripts
+      - uses: actions/download-artifact@v8
+        with:
+          name: npm-package
+      - name: Publish to npm
         env:
-          NODE_AUTH_TOKEN: ${{secrets.NPM_DEPLOY_TOKEN}}
+          PRERELEASE: ${{ github.event.release.prerelease }}
+        shell: bash
+        run: |
+          [[ "$PRERELEASE" == true || "$PRERELEASE" == false ]]
+          args=(./release.tgz --access public)
+          if [[ "$PRERELEASE" == true ]]; then
+            args+=(--tag edge)
+          fi
+          npm publish "${args[@]}" --dry-run
+          npm publish "${args[@]}"
+          if [[ "$PRERELEASE" == false ]]; then
+            npm dist-tag add "@$GITHUB_REPOSITORY@${TAG_NAME#v}" edge
+          fi
+
+  promote:
+    if: github.event.action == 'released'
+    runs-on: ubuntu-24.04
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: npm install -g "npm@$NPM_VERSION" --ignore-scripts
+      - name: Promote edge to latest
+        shell: bash
+        run: |
+          [[ "$TAG_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]
+          version=${TAG_NAME#v}
+          package="@$GITHUB_REPOSITORY@$version"
+          # Stable releases can fire 'released' before 'published' finishes.
+          for i in {1..30}; do
+            if tags=$(npm view "$package" dist-tags --json --fetch-retries=0 --fetch-timeout=10000); then
+              # npm 12 returns an array even for a single version.
+              latest=$(jq -r 'select(length == 1) | .[0].latest' <<< "$tags")
+              edge=$(jq -r 'select(length == 1) | .[0].edge' <<< "$tags")
+              if [[ "$latest" == "$version" ]]; then
+                exit 0
+              fi
+              if [[ "$edge" == "$version" ]]; then
+                npm dist-tag add "$package" latest
+                exit 0
+              fi
+            fi
+            echo "Waiting for $package to be latest or edge on npm ($i/30)"
+            sleep 10
+          done
+          echo "::error::Could not confirm $package as latest or edge after 30 attempts; refusing to change latest"
+          exit 1

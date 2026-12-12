@@ -101,9 +101,17 @@ jobs:
         shell: bash
         run: |
           [[ "$TAG_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]
-          # Fresh stable releases also fire 'released'; deploy owns both tags in that case.
-          tags=$(npm view "@$GITHUB_REPOSITORY" dist-tags --json)
-          version=${TAG_NAME#v}
-          if [[ "$(jq -r .edge <<< "$tags")" == "$version" && "$(jq -r .latest <<< "$tags")" != "$version" ]]; then
-            npm dist-tag add "@$GITHUB_REPOSITORY@$version" latest
-          fi
+          package="@$GITHUB_REPOSITORY@${TAG_NAME#v}"
+          # Stable releases can fire 'released' before 'published' finishes.
+          for i in {1..30}; do
+            if latest=$(npm view "$package" dist-tags.latest 2>/dev/null); then
+              if [[ "$latest" != "${TAG_NAME#v}" ]]; then
+                npm dist-tag add "$package" latest
+              fi
+              exit 0
+            fi
+            echo "Waiting for $package on npm ($i/30)"
+            sleep 10
+          done
+          echo "::error::$package did not appear on npm after 5 minutes"
+          exit 1

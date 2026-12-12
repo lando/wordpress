@@ -101,17 +101,24 @@ jobs:
         shell: bash
         run: |
           [[ "$TAG_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]
-          package="@$GITHUB_REPOSITORY@${TAG_NAME#v}"
+          version=${TAG_NAME#v}
+          package="@$GITHUB_REPOSITORY@$version"
           # Stable releases can fire 'released' before 'published' finishes.
           for i in {1..30}; do
-            if latest=$(npm view "$package" dist-tags.latest 2>/dev/null); then
-              if [[ "$latest" != "${TAG_NAME#v}" ]]; then
-                npm dist-tag add "$package" latest
+            if tags=$(npm view "$package" dist-tags --json --fetch-retries=0 --fetch-timeout=10000); then
+              # npm 12 returns an array even for a single version.
+              latest=$(jq -r 'select(length == 1) | .[0].latest' <<< "$tags")
+              edge=$(jq -r 'select(length == 1) | .[0].edge' <<< "$tags")
+              if [[ "$latest" == "$version" ]]; then
+                exit 0
               fi
-              exit 0
+              if [[ "$edge" == "$version" ]]; then
+                npm dist-tag add "$package" latest
+                exit 0
+              fi
             fi
-            echo "Waiting for $package on npm ($i/30)"
+            echo "Waiting for $package to be latest or edge on npm ($i/30)"
             sleep 10
           done
-          echo "::error::$package did not appear on npm after 5 minutes"
+          echo "::error::Could not confirm $package as latest or edge after 30 attempts; refusing to change latest"
           exit 1

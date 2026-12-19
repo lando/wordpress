@@ -1,5 +1,7 @@
 ## {{ UNRELEASED_VERSION }} - [{{ UNRELEASED_DATE }}]({{ UNRELEASED_LINK }})
 
+* Updated to [@lando/php@1.13.1](https://github.com/lando/php/releases/tag/v1.13.1)
+
 ## v1.11.1 - [December 12, 2026](https://github.com/lando/wordpress/releases/tag/v1.11.1)
 
 * Fixed MySQL 8.2+ startup failure by replacing removed `expire_logs_days` with `binlog_expire_logs_seconds` [#107](https://github.com/lando/wordpress/issues/107)

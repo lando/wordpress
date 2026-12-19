@@ -47,7 +47,7 @@
     "@lando/mssql": "^1.4.3",
     "@lando/mysql": "^1.6.1",
     "@lando/nginx": "^1.6.0",
-    "@lando/php": "^1.13.0",
+    "@lando/php": "^1.13.1",
     "@lando/postgres": "^1.6.1",
     "lodash": "^4.17.21"
   },

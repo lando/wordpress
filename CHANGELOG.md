@@ -1,5 +1,7 @@
 ## {{ UNRELEASED_VERSION }} - [{{ UNRELEASED_DATE }}]({{ UNRELEASED_LINK }})
 
+## v1.11.2 - [December 19, 2026](https://github.com/lando/wordpress/releases/tag/v1.11.2)
+
 * Updated to [@lando/php@1.13.1](https://github.com/lando/php/releases/tag/v1.13.1)
 
 ## v1.11.1 - [December 12, 2026](https://github.com/lando/wordpress/releases/tag/v1.11.1)
